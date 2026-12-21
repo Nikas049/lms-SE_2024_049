@@ -8,16 +8,19 @@ import lms.service.Library;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.util.Objects;
 
 /**
@@ -45,6 +48,7 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout(8, 8));
 
         add(buildHeaderPanel(), BorderLayout.NORTH);
+        add(buildWestFormPanel(), BorderLayout.WEST);
         add(buildCatalogPanel(), BorderLayout.CENTER);
         add(buildSouthBar(), BorderLayout.SOUTH);
 
@@ -72,6 +76,43 @@ public class MainFrame extends JFrame {
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 18f));
         heading.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
         return heading;
+    }
+
+    private JPanel buildWestFormPanel() {
+        JPanel formPanel = buildNewItemForm();
+
+        // Placing the form in BorderLayout.NORTH prevents WEST from stretching rows vertically
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
+        wrapper.add(formPanel, BorderLayout.NORTH);
+        return wrapper;
+    }
+
+    private JPanel buildNewItemForm() {
+        JPanel formPanel = new JPanel(new GridLayout(0, 2, 6, 8));
+        formPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder("New item"),
+                BorderFactory.createEmptyBorder(6, 6, 6, 6)
+        ));
+
+        JComboBox<String> typeCombo = new JComboBox<>(new String[]{"Book", "DVD", "Magazine"});
+        JTextField idField = new JTextField(12);
+        JTextField titleField = new JTextField(12);
+        JTextField detailField = new JTextField(12);
+        JButton addButton = new JButton("Add Item");
+
+        formPanel.add(new JLabel("Type:"));
+        formPanel.add(typeCombo);
+        formPanel.add(new JLabel("ID:"));
+        formPanel.add(idField);
+        formPanel.add(new JLabel("Title:"));
+        formPanel.add(titleField);
+        formPanel.add(new JLabel("Detail:"));
+        formPanel.add(detailField);
+        formPanel.add(new JLabel()); // Filler cell keeps "Add Item" aligned in the right column
+        formPanel.add(addButton);
+
+        return formPanel;
     }
 
     private JScrollPane buildCatalogPanel() {
