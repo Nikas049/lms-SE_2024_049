@@ -6,6 +6,7 @@ import lms.model.Magazine;
 import lms.model.Staff;
 import lms.model.Student;
 import lms.service.Library;
+import lms.service.LibraryController;
 import lms.ui.MainFrame;
 
 import javax.swing.SwingUtilities;
@@ -17,9 +18,10 @@ import javax.swing.SwingUtilities;
 public class GuiMain {
     public static void main(String[] args) {
         Library library = buildSampleLibrary();
+        LibraryController controller = new LibraryController(library);
 
         // Swing components are not thread-safe, so frame creation must run on the EDT
-        SwingUtilities.invokeLater(() -> new MainFrame(library).setVisible(true));
+        SwingUtilities.invokeLater(() -> new MainFrame(controller).setVisible(true));
     }
 
     private static Library buildSampleLibrary() {
