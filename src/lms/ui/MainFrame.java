@@ -1,5 +1,7 @@
 package lms.ui;
 
+import lms.exception.ItemNotAvailableException;
+import lms.exception.MemberNotFoundException;
 import lms.model.Book;
 import lms.model.DVD;
 import lms.model.LibraryItem;
@@ -12,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -115,6 +118,7 @@ public class MainFrame extends JFrame {
         ));
 
         JButton addButton = new JButton("Add Item");
+        addButton.addActionListener(e -> onAdd());
 
         formPanel.add(new JLabel("Type:"));
         formPanel.add(typeCombo);
@@ -181,11 +185,98 @@ public class MainFrame extends JFrame {
 
         // FlowLayout(RIGHT) keeps member picker and action buttons grouped on the bottom right
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JButton borrowButton = new JButton("Borrow");
+        JButton returnButton = new JButton("Return");
+        borrowButton.addActionListener(e -> onBorrow());
+        returnButton.addActionListener(e -> onReturn());
+
         buttonPanel.add(memberCombo);
-        buttonPanel.add(new JButton("Borrow"));
-        buttonPanel.add(new JButton("Return"));
+        buttonPanel.add(borrowButton);
+        buttonPanel.add(returnButton);
         southPanel.add(buttonPanel, BorderLayout.EAST);
 
         return southPanel;
+    }
+
+    private void onAdd() {
+        String type = (String) typeCombo.getSelectedItem();
+        String id = idField.getText();
+        String title = titleField.getText();
+        String detail = detailField.getText();
+
+        try {
+            controller.addItem(type, id, title, detail);
+            clearFormFields();
+            refreshTable();
+            statusLabel.setText(" Added " + type + ": " + id.trim());
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid Input", JOptionPane.WARNING_MESSAGE);
+            statusLabel.setText(" Add failed: " + ex.getMessage());
+        }
+    }
+
+    private void onBorrow() {
+        String itemId = getSelectedItemId();
+        if (itemId == null) {
+            return;
+        }
+        String memberId = getSelectedMemberId();
+        if (memberId == null) {
+            return;
+        }
+
+        try {
+            controller.borrow(itemId, memberId);
+            statusLabel.setText(" Borrowed " + itemId + " to " + memberId);
+        } catch (ItemNotAvailableException | MemberNotFoundException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Borrow Failed", JOptionPane.WARNING_MESSAGE);
+            statusLabel.setText(" Borrow failed: " + ex.getMessage());
+        } finally {
+            // Always resync the table with current model state after an attempted loan
+            refreshTable();
+        }
+    }
+
+    private void onReturn() {
+        String itemId = getSelectedItemId();
+        if (itemId == null) {
+            return;
+        }
+
+        try {
+            controller.giveBack(itemId);
+            statusLabel.setText(" Returned " + itemId);
+        } catch (ItemNotAvailableException | MemberNotFoundException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Return Failed", JOptionPane.WARNING_MESSAGE);
+            statusLabel.setText(" Return failed: " + ex.getMessage());
+        } finally {
+            refreshTable();
+        }
+    }
+
+    private void clearFormFields() {
+        idField.setText("");
+        titleField.setText("");
+        detailField.setText("");
+        idField.requestFocusInWindow();
+    }
+
+    private String getSelectedItemId() {
+        int selectedRow = catalogTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Please select an item from the table first.", "No Selection", JOptionPane.INFORMATION_MESSAGE);
+            return null;
+        }
+        return (String) tableModel.getValueAt(selectedRow, 0);
+    }
+
+    private String getSelectedMemberId() {
+        String selected = (String) memberCombo.getSelectedItem();
+        if (selected == null || selected.isBlank()) {
+            JOptionPane.showMessageDialog(this, "No member is available to borrow items.", "No Member", JOptionPane.INFORMATION_MESSAGE);
+            return null;
+        }
+        // Member entries follow "<id> - <name>" format
+        return selected.split(" - ", 2)[0].trim();
     }
 }
