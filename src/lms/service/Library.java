@@ -54,6 +54,25 @@ public class Library {
     }
 
     /**
+     * Checks whether an item with the given ID exists in the catalog.
+     *
+     * @param id item identifier to check
+     * @return true if a matching item is present, false otherwise
+     */
+    public boolean hasItem(String id) {
+        if (id == null || id.isBlank()) {
+            return false;
+        }
+        String normalizedId = id.trim();
+        for (LibraryItem item : items) {
+            if (item.getId().equalsIgnoreCase(normalizedId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Looks up an item by its ID.
      * Throws checked ItemNotAvailableException if no matching item exists.
      *
