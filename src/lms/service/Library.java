@@ -11,45 +11,42 @@ import lms.model.Magazine;
 import lms.model.Member;
 
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * Service orchestrating Library inventory, lending workflows, and custom exception routing.
- * Decouples business invariants from display presentation via structured exceptions.
+ * Stores items and members in generic Repository instances.
  */
 public class Library {
-    private final List<LibraryItem> items;
-    private final List<Member> members;
-
-    public Library() {
-        this.items = new ArrayList<>();
-        this.members = new ArrayList<>();
-    }
+    private final Repository<LibraryItem> items = new Repository<>(LibraryItem::getId);
+    private final Repository<Member> members = new Repository<>(Member::getMemberId);
 
     public void addItem(LibraryItem item) {
-        if (item == null) throw new IllegalArgumentException("Item cannot be null");
         items.add(item);
     }
 
     public void addItem(Book book) {
-        if (book == null) throw new IllegalArgumentException("Book cannot be null");
         items.add(book);
     }
 
     public void addItem(DVD dvd) {
-        if (dvd == null) throw new IllegalArgumentException("DVD cannot be null");
         items.add(dvd);
     }
 
     public void addItem(Magazine mag) {
-        if (mag == null) throw new IllegalArgumentException("Magazine cannot be null");
         items.add(mag);
     }
 
     public void addMember(Member member) {
-        if (member == null) throw new IllegalArgumentException("Member cannot be null");
         members.add(member);
     }
 
@@ -60,16 +57,7 @@ public class Library {
      * @return true if a matching item is present, false otherwise
      */
     public boolean hasItem(String id) {
-        if (id == null || id.isBlank()) {
-            return false;
-        }
-        String normalizedId = id.trim();
-        for (LibraryItem item : items) {
-            if (item.getId().equalsIgnoreCase(normalizedId)) {
-                return true;
-            }
-        }
-        return false;
+        return items.exists(id);
     }
 
     /**
@@ -84,12 +72,9 @@ public class Library {
         if (id == null || id.isBlank()) {
             throw new ItemNotAvailableException("Item ID cannot be null or blank.");
         }
-        for (LibraryItem item : items) {
-            if (item.getId().equalsIgnoreCase(id.trim())) {
-                return item;
-            }
-        }
-        throw new ItemNotAvailableException("Item with ID '" + id + "' does not exist in the library catalog.");
+        return items.findById(id)
+                .orElseThrow(() -> new ItemNotAvailableException(
+                        "Item with ID '" + id + "' does not exist in the library catalog."));
     }
 
     /**
@@ -104,12 +89,8 @@ public class Library {
         if (memberId == null || memberId.isBlank()) {
             throw new MemberNotFoundException(memberId, "Member ID cannot be null or blank.");
         }
-        for (Member member : members) {
-            if (member.getMemberId().equalsIgnoreCase(memberId.trim())) {
-                return member;
-            }
-        }
-        throw new MemberNotFoundException(memberId, "Member with ID '" + memberId + "' was not found in registry.");
+        return members.findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
     }
 
     /**
@@ -135,6 +116,21 @@ public class Library {
     public void returnItem(String itemId) throws ItemNotAvailableException {
         LibraryItem item = findItem(itemId);  // May throw ItemNotAvailableException (Checked)
         item.returnItem();                   // May throw ItemNotAvailableException (Checked)
+    }
+
+    /**
+     * Removes an item from the catalog, refusing if it is currently on loan.
+     *
+     * @param itemId item identifier
+     * @throws ItemNotAvailableException if item does not exist or is currently borrowed
+     */
+    public void removeItem(String itemId) throws ItemNotAvailableException {
+        LibraryItem item = findItem(itemId);
+        if (item.isBorrowed()) {
+            throw new ItemNotAvailableException(
+                    "Cannot delete \"" + item.getTitle() + "\" (ID: " + item.getId() + ") while it is on loan.");
+        }
+        items.remove(itemId);
     }
 
     /**
@@ -186,20 +182,111 @@ public class Library {
     }
 
     /**
+     * Searches catalog items by case-insensitive substring match on ID, title, or Book author.
+     *
+     * @param text search query (blank returns all items)
+     * @return matching items
+     */
+    public List<LibraryItem> search(String text) {
+        if (text == null || text.isBlank()) {
+            return items.findAll();
+        }
+        String query = text.trim().toLowerCase(Locale.ROOT);
+        return items.search(item -> matchesSearchQuery(item, query));
+    }
+
+    private boolean matchesSearchQuery(LibraryItem item, String query) {
+        if (item.getId().toLowerCase(Locale.ROOT).contains(query)
+                || item.getTitle().toLowerCase(Locale.ROOT).contains(query)) {
+            return true;
+        }
+        return item instanceof Book book
+                && book.getAuthor().toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    /**
+     * Counts currently borrowed items grouped by borrower name in alphabetical order.
+     *
+     * @return sorted map of member name to active loan count
+     */
+    public Map<String, Long> loansPerMember() {
+        return items.findAll().stream()
+                .filter(item -> item.isBorrowed() && item.getBorrower() != null)
+                .collect(Collectors.groupingBy(
+                        item -> item.getBorrower().getName(),
+                        TreeMap::new,
+                        Collectors.counting()
+                ));
+    }
+
+    /**
+     * Returns all available (not borrowed) items sorted alphabetically by title.
+     *
+     * @return sorted list of available items
+     */
+    public List<LibraryItem> availableItems() {
+        return items.findAll().stream()
+                .filter(item -> !item.isBorrowed())
+                .sorted(Comparator.comparing(LibraryItem::getTitle, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /**
+     * Returns the titles of all currently borrowed books, sorted alphabetically.
+     *
+     * @return sorted list of borrowed book titles
+     */
+    public List<String> borrowedBookTitles() {
+        return items.findAll().stream()
+                .filter(LibraryItem::isBorrowed)
+                .filter(Book.class::isInstance)
+                .map(LibraryItem::getTitle)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    /**
+     * Finds the most frequently borrowed title among currently loaned items.
+     *
+     * @return Optional containing the top title, or empty if no items are currently borrowed
+     */
+    public Optional<String> mostPopularTitle() {
+        Map<String, Long> counts = items.findAll().stream()
+                .filter(LibraryItem::isBorrowed)
+                .collect(Collectors.groupingBy(LibraryItem::getTitle, Collectors.counting()));
+        return counts.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
+    }
+
+    /**
+     * Returns all unique book authors in alphabetical order.
+     *
+     * @return sorted Set of unique author names
+     */
+    public Set<String> uniqueAuthors() {
+        return items.findAll().stream()
+                .filter(Book.class::isInstance)
+                .map(Book.class::cast)
+                .map(Book::getAuthor)
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /**
      * Ranks members by activity (borrowedCount descending).
-     * Sorts defensive copy to avoid altering repository state.
+     * Sorts a copy from Repository to avoid altering repository order.
      *
      * @return sorted list of members
      */
     public List<Member> getMembersSortedByActivity() {
-        List<Member> defensiveCopy = new ArrayList<>(this.members);
-        Collections.sort(defensiveCopy);
-        return defensiveCopy;
+        List<Member> copy = members.findAll();
+        Collections.sort(copy);
+        return copy;
     }
 
     public void printAllLateFees(int daysLate) {
         System.out.println("\n--- Late Fee Breakdown for " + daysLate + " Overdue Days ---");
-        for (LibraryItem item : items) {
+        for (LibraryItem item : items.findAll()) {
             double fee = item.calculateLateFee(daysLate);
             System.out.printf("  [%-4s] %-25s (%-8s) -> Fee: Rs. %-7.2f%n",
                     item.getId(), "\"" + item.getTitle() + "\"", item.getClass().getSimpleName(), fee);
@@ -207,24 +294,26 @@ public class Library {
     }
 
     public void displayCatalog() {
-        System.out.println("\n--- Catalog Inventory (" + items.size() + " items) ---");
-        for (LibraryItem item : items) {
+        List<LibraryItem> allItems = items.findAll();
+        System.out.println("\n--- Catalog Inventory (" + allItems.size() + " items) ---");
+        for (LibraryItem item : allItems) {
             System.out.println("  " + item);
         }
     }
 
     public void displayMembers() {
-        System.out.println("\n--- Registered Members (" + members.size() + " members) ---");
-        for (Member member : members) {
+        List<Member> allMembers = members.findAll();
+        System.out.println("\n--- Registered Members (" + allMembers.size() + " members) ---");
+        for (Member member : allMembers) {
             System.out.println("  " + member);
         }
     }
 
     public List<LibraryItem> getItems() {
-        return Collections.unmodifiableList(items);
+        return Collections.unmodifiableList(items.findAll());
     }
 
     public List<Member> getMembers() {
-        return Collections.unmodifiableList(members);
+        return Collections.unmodifiableList(members.findAll());
     }
 }

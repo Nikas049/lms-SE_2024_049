@@ -9,6 +9,7 @@ import lms.model.Member;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -89,11 +90,63 @@ public class LibraryController {
         library.returnItem(itemId);
     }
 
+    /**
+     * Deletes an available item from the catalog.
+     *
+     * @param itemId item identifier
+     * @throws ItemNotAvailableException if item is missing or currently on loan
+     */
+    public void removeItem(String itemId) throws ItemNotAvailableException {
+        library.removeItem(itemId);
+    }
+
     public List<LibraryItem> getItems() {
         return library.getItems();
     }
 
     public List<Member> getMembers() {
         return library.getMembers();
+    }
+
+    /**
+     * Searches items by query text; blank queries return all catalog items.
+     *
+     * @param query search string
+     * @return matching items
+     */
+    public List<LibraryItem> search(String query) {
+        if (query == null || query.isBlank()) {
+            return library.getItems();
+        }
+        return library.search(query);
+    }
+
+    /**
+     * Builds a formatted summary of active loans per member and available item count.
+     *
+     * @return multi-line loan report text
+     */
+    public String loanReport() {
+        Map<String, Long> loans = library.loansPerMember();
+        int availableCount = library.availableItems().size();
+
+        StringBuilder report = new StringBuilder("Items currently on loan:\n");
+        if (loans.isEmpty()) {
+            report.append("  (none)\n");
+        } else {
+            loans.forEach((memberName, count) ->
+                    report.append("  ").append(memberName).append(": ").append(count).append("\n"));
+        }
+        report.append("\nAvailable: ").append(availableCount);
+        return report.toString();
+    }
+
+    /**
+     * Returns the titles of all currently borrowed books, sorted alphabetically.
+     *
+     * @return list of borrowed book titles
+     */
+    public List<String> borrowedBookTitles() {
+        return library.borrowedBookTitles();
     }
 }
