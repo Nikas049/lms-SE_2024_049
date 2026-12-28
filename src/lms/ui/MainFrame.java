@@ -26,6 +26,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -44,6 +45,7 @@ public class MainFrame extends JFrame {
     private final JTextField titleField = new JTextField(12);
     private final JTextField detailField = new JTextField(12);
 
+    private final JTextField searchField = new JTextField(20);
     private final JComboBox<String> memberCombo = new JComboBox<>();
     private final JLabel statusLabel = new JLabel(" Ready");
 
@@ -93,11 +95,26 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null); // Center on the primary screen
     }
 
-    private JLabel buildHeaderPanel() {
+    private JPanel buildHeaderPanel() {
+        JPanel headerPanel = new JPanel(new BorderLayout(0, 4));
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+
         JLabel heading = new JLabel("Library Management System", SwingConstants.CENTER);
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 18f));
-        heading.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
-        return heading;
+        headerPanel.add(heading, BorderLayout.NORTH);
+
+        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        JButton searchButton = new JButton("Search");
+        // Pressing Enter in searchField or clicking Search both run the same query handler
+        searchField.addActionListener(e -> onSearch());
+        searchButton.addActionListener(e -> onSearch());
+
+        searchPanel.add(new JLabel("Search:"));
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+        headerPanel.add(searchPanel, BorderLayout.SOUTH);
+
+        return headerPanel;
     }
 
     private JPanel buildWestFormPanel() {
@@ -142,11 +159,20 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Clears the table model and reloads one row per item from the controller.
+     * Clears the table model and reloads rows matching the current search query.
      */
     public void refreshTable() {
+        refreshTable(controller.search(searchField.getText()));
+    }
+
+    /**
+     * Clears the table model and populates it with the supplied items.
+     *
+     * @param items items to display in the catalog table
+     */
+    public void refreshTable(List<LibraryItem> items) {
         tableModel.setRowCount(0);
-        for (LibraryItem item : controller.getItems()) {
+        for (LibraryItem item : items) {
             tableModel.addRow(new Object[]{
                     item.getId(),
                     item.getTitle(),
@@ -188,15 +214,31 @@ public class MainFrame extends JFrame {
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton borrowButton = new JButton("Borrow");
         JButton returnButton = new JButton("Return");
+        JButton reportButton = new JButton("Loan Report");
         borrowButton.addActionListener(e -> onBorrow());
         returnButton.addActionListener(e -> onReturn());
+        reportButton.addActionListener(e -> onLoanReport());
 
         buttonPanel.add(memberCombo);
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
+        buttonPanel.add(reportButton);
         southPanel.add(buttonPanel, BorderLayout.EAST);
 
         return southPanel;
+    }
+
+    private void onSearch() {
+        List<LibraryItem> matches = controller.search(searchField.getText());
+        refreshTable(matches);
+        String query = searchField.getText().trim();
+        statusLabel.setText(query.isEmpty()
+                ? " Showing all " + matches.size() + " item(s)"
+                : " Search '" + query + "': " + matches.size() + " match(es)");
+    }
+
+    private void onLoanReport() {
+        JOptionPane.showMessageDialog(this, controller.loanReport(), "Loan Report", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void onAdd() {
