@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -240,6 +241,20 @@ public class Library {
                 .map(LibraryItem::getTitle)
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
+    }
+
+    /**
+     * Finds the most frequently borrowed title among currently loaned items.
+     *
+     * @return Optional containing the top title, or empty if no items are currently borrowed
+     */
+    public Optional<String> mostPopularTitle() {
+        Map<String, Long> counts = items.findAll().stream()
+                .filter(LibraryItem::isBorrowed)
+                .collect(Collectors.groupingBy(LibraryItem::getTitle, Collectors.counting()));
+        return counts.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
     }
 
     /**
