@@ -12,7 +12,12 @@ import lms.model.Member;
 
 import java.sql.SQLException;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * Service orchestrating Library inventory, lending workflows, and custom exception routing.
@@ -156,6 +161,56 @@ public class Library {
         } catch (SQLException ex) {
             throw new DataAccessException("Data layer failure: Unable to commit transaction to primary catalog store.", ex);
         }
+    }
+
+    /**
+     * Searches catalog items by case-insensitive substring match on ID, title, or Book author.
+     *
+     * @param text search query (blank returns all items)
+     * @return matching items
+     */
+    public List<LibraryItem> search(String text) {
+        if (text == null || text.isBlank()) {
+            return items.findAll();
+        }
+        String query = text.trim().toLowerCase(Locale.ROOT);
+        return items.search(item -> matchesSearchQuery(item, query));
+    }
+
+    private boolean matchesSearchQuery(LibraryItem item, String query) {
+        if (item.getId().toLowerCase(Locale.ROOT).contains(query)
+                || item.getTitle().toLowerCase(Locale.ROOT).contains(query)) {
+            return true;
+        }
+        return item instanceof Book book
+                && book.getAuthor().toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    /**
+     * Counts currently borrowed items grouped by borrower name in alphabetical order.
+     *
+     * @return sorted map of member name to active loan count
+     */
+    public Map<String, Long> loansPerMember() {
+        return items.findAll().stream()
+                .filter(item -> item.isBorrowed() && item.getBorrower() != null)
+                .collect(Collectors.groupingBy(
+                        item -> item.getBorrower().getName(),
+                        TreeMap::new,
+                        Collectors.counting()
+                ));
+    }
+
+    /**
+     * Returns all available (not borrowed) items sorted alphabetically by title.
+     *
+     * @return sorted list of available items
+     */
+    public List<LibraryItem> availableItems() {
+        return items.findAll().stream()
+                .filter(item -> !item.isBorrowed())
+                .sorted(Comparator.comparing(LibraryItem::getTitle, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     /**
