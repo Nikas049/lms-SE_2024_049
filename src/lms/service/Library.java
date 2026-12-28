@@ -11,45 +11,34 @@ import lms.model.Magazine;
 import lms.model.Member;
 
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Service orchestrating Library inventory, lending workflows, and custom exception routing.
- * Decouples business invariants from display presentation via structured exceptions.
+ * Stores items and members in generic Repository instances.
  */
 public class Library {
-    private final List<LibraryItem> items;
-    private final List<Member> members;
-
-    public Library() {
-        this.items = new ArrayList<>();
-        this.members = new ArrayList<>();
-    }
+    private final Repository<LibraryItem> items = new Repository<>(LibraryItem::getId);
+    private final Repository<Member> members = new Repository<>(Member::getMemberId);
 
     public void addItem(LibraryItem item) {
-        if (item == null) throw new IllegalArgumentException("Item cannot be null");
         items.add(item);
     }
 
     public void addItem(Book book) {
-        if (book == null) throw new IllegalArgumentException("Book cannot be null");
         items.add(book);
     }
 
     public void addItem(DVD dvd) {
-        if (dvd == null) throw new IllegalArgumentException("DVD cannot be null");
         items.add(dvd);
     }
 
     public void addItem(Magazine mag) {
-        if (mag == null) throw new IllegalArgumentException("Magazine cannot be null");
         items.add(mag);
     }
 
     public void addMember(Member member) {
-        if (member == null) throw new IllegalArgumentException("Member cannot be null");
         members.add(member);
     }
 
@@ -60,16 +49,7 @@ public class Library {
      * @return true if a matching item is present, false otherwise
      */
     public boolean hasItem(String id) {
-        if (id == null || id.isBlank()) {
-            return false;
-        }
-        String normalizedId = id.trim();
-        for (LibraryItem item : items) {
-            if (item.getId().equalsIgnoreCase(normalizedId)) {
-                return true;
-            }
-        }
-        return false;
+        return items.exists(id);
     }
 
     /**
@@ -84,12 +64,9 @@ public class Library {
         if (id == null || id.isBlank()) {
             throw new ItemNotAvailableException("Item ID cannot be null or blank.");
         }
-        for (LibraryItem item : items) {
-            if (item.getId().equalsIgnoreCase(id.trim())) {
-                return item;
-            }
-        }
-        throw new ItemNotAvailableException("Item with ID '" + id + "' does not exist in the library catalog.");
+        return items.findById(id)
+                .orElseThrow(() -> new ItemNotAvailableException(
+                        "Item with ID '" + id + "' does not exist in the library catalog."));
     }
 
     /**
@@ -104,12 +81,8 @@ public class Library {
         if (memberId == null || memberId.isBlank()) {
             throw new MemberNotFoundException(memberId, "Member ID cannot be null or blank.");
         }
-        for (Member member : members) {
-            if (member.getMemberId().equalsIgnoreCase(memberId.trim())) {
-                return member;
-            }
-        }
-        throw new MemberNotFoundException(memberId, "Member with ID '" + memberId + "' was not found in registry.");
+        return members.findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
     }
 
     /**
@@ -187,19 +160,19 @@ public class Library {
 
     /**
      * Ranks members by activity (borrowedCount descending).
-     * Sorts defensive copy to avoid altering repository state.
+     * Sorts a copy from Repository to avoid altering repository order.
      *
      * @return sorted list of members
      */
     public List<Member> getMembersSortedByActivity() {
-        List<Member> defensiveCopy = new ArrayList<>(this.members);
-        Collections.sort(defensiveCopy);
-        return defensiveCopy;
+        List<Member> copy = members.findAll();
+        Collections.sort(copy);
+        return copy;
     }
 
     public void printAllLateFees(int daysLate) {
         System.out.println("\n--- Late Fee Breakdown for " + daysLate + " Overdue Days ---");
-        for (LibraryItem item : items) {
+        for (LibraryItem item : items.findAll()) {
             double fee = item.calculateLateFee(daysLate);
             System.out.printf("  [%-4s] %-25s (%-8s) -> Fee: Rs. %-7.2f%n",
                     item.getId(), "\"" + item.getTitle() + "\"", item.getClass().getSimpleName(), fee);
@@ -207,24 +180,26 @@ public class Library {
     }
 
     public void displayCatalog() {
-        System.out.println("\n--- Catalog Inventory (" + items.size() + " items) ---");
-        for (LibraryItem item : items) {
+        List<LibraryItem> allItems = items.findAll();
+        System.out.println("\n--- Catalog Inventory (" + allItems.size() + " items) ---");
+        for (LibraryItem item : allItems) {
             System.out.println("  " + item);
         }
     }
 
     public void displayMembers() {
-        System.out.println("\n--- Registered Members (" + members.size() + " members) ---");
-        for (Member member : members) {
+        List<Member> allMembers = members.findAll();
+        System.out.println("\n--- Registered Members (" + allMembers.size() + " members) ---");
+        for (Member member : allMembers) {
             System.out.println("  " + member);
         }
     }
 
     public List<LibraryItem> getItems() {
-        return Collections.unmodifiableList(items);
+        return Collections.unmodifiableList(items.findAll());
     }
 
     public List<Member> getMembers() {
-        return Collections.unmodifiableList(members);
+        return Collections.unmodifiableList(members.findAll());
     }
 }
