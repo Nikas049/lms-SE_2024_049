@@ -181,7 +181,8 @@ public class MainFrame extends JFrame {
         JPanel southPanel = new JPanel(new BorderLayout());
         southPanel.setBorder(BorderFactory.createEmptyBorder(0, 4, 6, 6));
 
-        southPanel.add(statusLabel, BorderLayout.WEST);
+        // CENTER lets Swing ellipsize long status messages instead of overlapping EAST controls
+        southPanel.add(statusLabel, BorderLayout.CENTER);
 
         // FlowLayout(RIGHT) keeps member picker and action buttons grouped on the bottom right
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
