@@ -116,6 +116,21 @@ public class Library {
     }
 
     /**
+     * Removes an item from the catalog, refusing if it is currently on loan.
+     *
+     * @param itemId item identifier
+     * @throws ItemNotAvailableException if item does not exist or is currently borrowed
+     */
+    public void removeItem(String itemId) throws ItemNotAvailableException {
+        LibraryItem item = findItem(itemId);
+        if (item.isBorrowed()) {
+            throw new ItemNotAvailableException(
+                    "Cannot delete \"" + item.getTitle() + "\" (ID: " + item.getId() + ") while it is on loan.");
+        }
+        items.remove(itemId);
+    }
+
+    /**
      * Reserves an item for a member.
      *
      * @param itemId   item identifier

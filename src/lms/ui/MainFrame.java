@@ -214,16 +214,19 @@ public class MainFrame extends JFrame {
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton borrowButton = new JButton("Borrow");
         JButton returnButton = new JButton("Return");
+        JButton deleteButton = new JButton("Delete");
         JButton reportButton = new JButton("Loan Report");
         JButton borrowedBooksButton = new JButton("Borrowed Books");
         borrowButton.addActionListener(e -> onBorrow());
         returnButton.addActionListener(e -> onReturn());
+        deleteButton.addActionListener(e -> onDelete());
         reportButton.addActionListener(e -> onLoanReport());
         borrowedBooksButton.addActionListener(e -> onBorrowedBooks());
 
         buttonPanel.add(memberCombo);
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
+        buttonPanel.add(deleteButton);
         buttonPanel.add(reportButton);
         buttonPanel.add(borrowedBooksButton);
         southPanel.add(buttonPanel, BorderLayout.EAST);
@@ -250,6 +253,22 @@ public class MainFrame extends JFrame {
                 ? "No books are currently borrowed."
                 : "Borrowed books:\n  - " + String.join("\n  - ", titles);
         JOptionPane.showMessageDialog(this, message, "Borrowed Books", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void onDelete() {
+        String itemId = getSelectedItemId();
+        if (itemId == null) {
+            return;
+        }
+        try {
+            controller.removeItem(itemId);
+            statusLabel.setText(" Deleted " + itemId);
+        } catch (ItemNotAvailableException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Delete Failed", JOptionPane.WARNING_MESSAGE);
+            statusLabel.setText(" Delete failed: " + ex.getMessage());
+        } finally {
+            refreshTable();
+        }
     }
 
     private void onAdd() {

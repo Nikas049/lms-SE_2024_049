@@ -90,6 +90,16 @@ public class LibraryController {
         library.returnItem(itemId);
     }
 
+    /**
+     * Deletes an available item from the catalog.
+     *
+     * @param itemId item identifier
+     * @throws ItemNotAvailableException if item is missing or currently on loan
+     */
+    public void removeItem(String itemId) throws ItemNotAvailableException {
+        library.removeItem(itemId);
+    }
+
     public List<LibraryItem> getItems() {
         return library.getItems();
     }

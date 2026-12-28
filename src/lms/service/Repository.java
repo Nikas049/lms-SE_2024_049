@@ -74,6 +74,19 @@ public class Repository<T> {
     }
 
     /**
+     * Removes and returns the entity with the given ID, if present.
+     *
+     * @param id identifier to remove
+     * @return Optional containing the removed entity, or empty if not found
+     */
+    public Optional<T> remove(String id) {
+        if (id == null || id.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(store.remove(normalizeKey(id)));
+    }
+
+    /**
      * Returns a defensive copy of all stored entities in insertion order.
      *
      * @return list copy of all entities
