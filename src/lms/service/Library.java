@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -255,6 +257,19 @@ public class Library {
         return counts.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey);
+    }
+
+    /**
+     * Returns all unique book authors in alphabetical order.
+     *
+     * @return sorted Set of unique author names
+     */
+    public Set<String> uniqueAuthors() {
+        return items.findAll().stream()
+                .filter(Book.class::isInstance)
+                .map(Book.class::cast)
+                .map(Book::getAuthor)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     /**
