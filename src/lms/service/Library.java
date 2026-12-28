@@ -214,6 +214,20 @@ public class Library {
     }
 
     /**
+     * Returns the titles of all currently borrowed books, sorted alphabetically.
+     *
+     * @return sorted list of borrowed book titles
+     */
+    public List<String> borrowedBookTitles() {
+        return items.findAll().stream()
+                .filter(LibraryItem::isBorrowed)
+                .filter(Book.class::isInstance)
+                .map(LibraryItem::getTitle)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    /**
      * Ranks members by activity (borrowedCount descending).
      * Sorts a copy from Repository to avoid altering repository order.
      *

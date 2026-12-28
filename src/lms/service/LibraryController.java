@@ -130,4 +130,13 @@ public class LibraryController {
         report.append("\nAvailable: ").append(availableCount);
         return report.toString();
     }
+
+    /**
+     * Returns the titles of all currently borrowed books, sorted alphabetically.
+     *
+     * @return list of borrowed book titles
+     */
+    public List<String> borrowedBookTitles() {
+        return library.borrowedBookTitles();
+    }
 }

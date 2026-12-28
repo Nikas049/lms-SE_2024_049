@@ -215,14 +215,17 @@ public class MainFrame extends JFrame {
         JButton borrowButton = new JButton("Borrow");
         JButton returnButton = new JButton("Return");
         JButton reportButton = new JButton("Loan Report");
+        JButton borrowedBooksButton = new JButton("Borrowed Books");
         borrowButton.addActionListener(e -> onBorrow());
         returnButton.addActionListener(e -> onReturn());
         reportButton.addActionListener(e -> onLoanReport());
+        borrowedBooksButton.addActionListener(e -> onBorrowedBooks());
 
         buttonPanel.add(memberCombo);
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
         buttonPanel.add(reportButton);
+        buttonPanel.add(borrowedBooksButton);
         southPanel.add(buttonPanel, BorderLayout.EAST);
 
         return southPanel;
@@ -239,6 +242,14 @@ public class MainFrame extends JFrame {
 
     private void onLoanReport() {
         JOptionPane.showMessageDialog(this, controller.loanReport(), "Loan Report", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void onBorrowedBooks() {
+        List<String> titles = controller.borrowedBookTitles();
+        String message = titles.isEmpty()
+                ? "No books are currently borrowed."
+                : "Borrowed books:\n  - " + String.join("\n  - ", titles);
+        JOptionPane.showMessageDialog(this, message, "Borrowed Books", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void onAdd() {
